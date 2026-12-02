@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Number Bonds</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Comic Sans MS", "Chalkboard SE", "Comic Neue", system-ui, sans-serif;
+    background: linear-gradient(160deg, #fff7d6 0%, #d8f3ff 100%);
+    min-height: 100vh;
+    display: flex; flex-direction: column; align-items: center;
+    color: #333;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    overflow-x: hidden;
+  }
+  button { touch-action: manipulation; }
+  @media (max-width: 420px) {
+    .bond { transform: scale(.85); margin: -18px 0 -30px; }
+    h1 { font-size: 1.6rem; }
+  }
+  header {
+    width: 100%; max-width: 720px;
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 16px 20px;
+  }
+  h1 { font-size: 2rem; color: #ff6b6b; }
+  .stars { font-size: 1.6rem; font-weight: bold; color: #f4a300; }
+  .modes { display: flex; gap: 10px; margin: 4px 0 10px; }
+  .modes button {
+    font: inherit; font-size: 1.2rem; padding: 8px 18px;
+    border: 3px solid #4dabf7; background: white; color: #1c7ed6;
+    border-radius: 999px; cursor: pointer;
+  }
+  .modes button.active { background: #4dabf7; color: white; }
+
+  .bond { position: relative; width: 340px; height: 300px; margin: 10px 0; }
+  .bond svg { position: absolute; inset: 0; }
+  .circle {
+    position: absolute; width: 110px; height: 110px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 3.4rem; font-weight: bold; color: white;
+    box-shadow: 0 6px 0 rgba(0,0,0,.15);
+    transition: transform .2s;
+  }
+  .whole { left: 115px; top: 0; background: #845ef7; width: 120px; height: 120px; left: 110px; font-size: 3.8rem; }
+  .left  { left: 10px;  top: 185px; background: #ff922b; }
+  .right { left: 220px; top: 185px; background: #20c997; }
+  .circle.missing { background: white; color: #adb5bd; border: 5px dashed #adb5bd; }
+  .circle.pop { transform: scale(1.2); }
+  .circle.shake { animation: shake .4s; }
+  @keyframes shake {
+    0%,100% { transform: translateX(0); }
+    25% { transform: translateX(-10px); }
+    75% { transform: translateX(10px); }
+  }
+
+  .dots { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; max-width: 360px; min-height: 30px; margin-bottom: 8px; }
+  .dot { width: 24px; height: 24px; border-radius: 50%; }
+  .dot.a { background: #ff922b; }
+  .dot.b { background: #20c997; }
+  .dot.q { background: white; border: 3px dashed #adb5bd; }
+
+  .message { font-size: 1.8rem; height: 2.4rem; margin: 6px 0; font-weight: bold; }
+  .message.good { color: #2b8a3e; }
+  .message.try { color: #e8590c; }
+
+  .pad {
+    display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px;
+    width: 100%; max-width: 520px; padding: 10px 16px 30px;
+  }
+  .pad button {
+    font: inherit; font-size: clamp(1.4rem, 6vw, 2rem); font-weight: bold;
+    width: 100%; aspect-ratio: 1; border: none; border-radius: 18px;
+    background: #ffd43b; color: #5c3c00; cursor: pointer;
+    box-shadow: 0 6px 0 #e0a800;
+    transition: transform .08s;
+  }
+  .pad button:active { transform: translateY(4px); box-shadow: 0 2px 0 #e0a800; }
+  .pad button:disabled { opacity: .35; cursor: default; }
+  .pad.big { grid-template-columns: repeat(7, 1fr); }
+  .pad.big button { font-size: clamp(1.1rem, 5vw, 1.6rem); border-radius: 14px; }
+
+  .confetti { position: fixed; top: -20px; font-size: 1.8rem; pointer-events: none; animation: fall 1.6s linear forwards; }
+  @keyframes fall { to { transform: translateY(105vh) rotate(540deg); opacity: .7; } }
+</style>
+</head>
+<body ontouchstart="">
+  <header>
+    <h1>Number Bonds</h1>
+    <div class="stars">⭐ <span id="score">0</span></div>
+  </header>
+
+  <div class="modes">
+    <button data-max="5">to 5</button>
+    <button data-max="10" class="active">to 10</button>
+    <button data-max="20">to 20</button>
+  </div>
+
+  <div class="bond">
+    <svg viewBox="0 0 340 300">
+      <line x1="170" y1="100" x2="65" y2="230" stroke="#868e96" stroke-width="8" stroke-linecap="round"/>
+      <line x1="170" y1="100" x2="275" y2="230" stroke="#868e96" stroke-width="8" stroke-linecap="round"/>
+    </svg>
+    <div class="circle whole" id="whole"></div>
+    <div class="circle left" id="left"></div>
+    <div class="circle right" id="right"></div>
+  </div>
+
+  <div class="dots" id="dots"></div>
+  <div class="message" id="message"></div>
+  <div class="pad" id="pad"></div>
+
+<script>
+  const praise = ["Great job! 🎉", "Super! 🌟", "You got it! 🙌", "Awesome! 🚀", "Brilliant! 💪", "Yes! 🎈"];
+  const tryAgain = ["Try again! 🙂", "Almost! Have another go", "Count the dots! 👀"];
+  const fun = ["⭐", "🎉", "🎈", "🌈", "🍭", "🦄", "🚀"];
+
+  let max = 10, score = 0, answer = 0, missing = "", locked = false, wrongTries = 0;
+  const $ = id => document.getElementById(id);
+
+  function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+
+  function buildPad() {
+    const pad = $("pad");
+    pad.innerHTML = "";
+    pad.classList.toggle("big", max > 10);
+    for (let n = 0; n <= max; n++) {
+      const b = document.createElement("button");
+      b.textContent = n;
+      b.onclick = () => guess(n, b);
+      pad.appendChild(b);
+    }
+  }
+
+  function newQuestion() {
+    locked = false; wrongTries = 0;
+    // Mostly bonds to the max, sometimes a smaller whole for variety
+    const whole = Math.random() < 0.7 ? max : 2 + Math.floor(Math.random() * (max - 1));
+    const a = Math.floor(Math.random() * (whole + 1));
+    const b = whole - a;
+    missing = Math.random() < 0.85 ? pick(["left", "right"]) : "whole";
+    const vals = { whole, left: a, right: b };
+    answer = vals[missing];
+
+    for (const k of ["whole", "left", "right"]) {
+      const el = $(k);
+      el.classList.remove("missing", "pop", "shake");
+      el.textContent = k === missing ? "?" : vals[k];
+      if (k === missing) el.classList.add("missing");
+    }
+
+    // Dot helper: known part coloured, missing part as dashed circles
+    const dots = $("dots");
+    dots.innerHTML = "";
+    const addDots = (n, cls) => { for (let i = 0; i < n; i++) { const d = document.createElement("div"); d.className = "dot " + cls; dots.appendChild(d); } };
+    if (missing === "left")  { addDots(a, "q"); addDots(b, "b"); }
+    if (missing === "right") { addDots(a, "a"); addDots(b, "q"); }
+    if (missing === "whole") { addDots(a, "a"); addDots(b, "b"); }
+
+    $("message").textContent = "";
+    $("message").className = "message";
+    document.querySelectorAll("#pad button").forEach(b => b.disabled = false);
+  }
+
+  function guess(n, btn) {
+    if (locked) return;
+    const target = $(missing);
+    if (n === answer) {
+      locked = true;
+      if (wrongTries === 0) { score++; $("score").textContent = score; }
+      target.textContent = n;
+      target.classList.remove("missing");
+      target.classList.add("pop");
+      document.querySelectorAll(".dot.q").forEach(d => d.className = "dot " + (missing === "left" ? "a" : "b"));
+      $("message").textContent = pick(praise);
+      $("message").className = "message good";
+      confetti();
+      setTimeout(newQuestion, 1400);
+    } else {
+      wrongTries++;
+      btn.disabled = true;
+      target.classList.remove("shake"); void target.offsetWidth; target.classList.add("shake");
+      $("message").textContent = pick(tryAgain);
+      $("message").className = "message try";
+    }
+  }
+
+  function confetti() {
+    for (let i = 0; i < 18; i++) {
+      const c = document.createElement("div");
+      c.className = "confetti";
+      c.textContent = pick(fun);
+      c.style.left = Math.random() * 100 + "vw";
+      c.style.animationDelay = Math.random() * 0.4 + "s";
+      document.body.appendChild(c);
+      setTimeout(() => c.remove(), 2200);
+    }
+  }
+
+  document.querySelectorAll(".modes button").forEach(b => {
+    b.onclick = () => {
+      document.querySelectorAll(".modes button").forEach(x => x.classList.remove("active"));
+      b.classList.add("active");
+      max = +b.dataset.max;
+      buildPad(); newQuestion();
+    };
+  });
+
+  // Keyboard support: type the number
+  let typed = "", typeTimer;
+  document.addEventListener("keydown", e => {
+    if (!/^\d$/.test(e.key)) return;
+    typed += e.key;
+    clearTimeout(typeTimer);
+    const submit = () => {
+      const n = +typed; typed = "";
+      const btn = document.querySelectorAll("#pad button")[n];
+      if (btn && !btn.disabled) guess(n, btn);
+    };
+    if (max <= 10 && !(typed === "1" && max === 10)) submit();
+    else if (typed.length >= 2) submit();
+    else typeTimer = setTimeout(submit, 600);
+  });
+
+  buildPad();
+  newQuestion();
+</script>
+</body>
+</html>
